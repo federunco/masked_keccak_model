@@ -4,6 +4,7 @@ class MaskedCoprocessor:
 	def __init__(self):
 		self.mrf_bank0 = [0] * 32
 		self.mrf_bank1 = [0] * 32
+		self.cycle_count = 0
 
 	def _prng_cycle(self):
 		self.prng = 0
@@ -15,21 +16,25 @@ class MaskedCoprocessor:
 	def ld(self, rd, mrs):
 		self._prng_cycle()
 		rd.value = self.mrf_bank0[mrs] ^ self.mrf_bank1
+		self.cycle_count += 3
     
 	def sd(self, mrd, rs):
 		self._prng_cycle()
 		self.mrf_bank0[mrd] = rs ^ self.prng
 		self.mrf_bank1[mrd] = self.prng
+		self.cycle_count += 2
 
 	def mv (self, mrd, mrs):
 		self._prng_cycle()
 		self.mrf_bank0[mrd] = self.mrf_bank0[mrs]
 		self.mrf_bank1[mrd] = self.mrf_bank1[mrs]
+		self.cycle_count += 3
 
 	def xor3(self, mrd, mrs1, mrs2, mrs3):
 		self._prng_cycle()
 		self.mrf_bank0[mrd] = self.mrf_bank0[mrs1] ^ self.mrf_bank0[mrs2] ^ self.mrf_bank0[mrs3]
 		self.mrf_bank1[mrd] = self.mrf_bank1[mrs1] ^ self.mrf_bank1[mrs2] ^ self.mrf_bank1[mrs3]
+		self.cycle_count += 3
 
 	def xori(self, mrd, mrs, imm):
 		self._prng_cycle()
@@ -37,6 +42,7 @@ class MaskedCoprocessor:
 		s1 = self.prng 
 		self.mrf_bank0[mrd] = self.mrf_bank0[mrs] ^ s0
 		self.mrf_bank1[mrd] = self.mrf_bank1[mrs] ^ s1
+		self.cycle_count += 3
 
 	def xandn(self, mrd, mrs1, mrs2, mrs3):
 		self._prng_cycle()
@@ -51,21 +57,22 @@ class MaskedCoprocessor:
 
 		self.mrf_bank0[mrd] = self.mrf_bank0[mrs1] ^ id0 ^ cd0
 		self.mrf_bank1[mrd] = self.mrf_bank1[mrs1] ^ id1 ^ cd1
+		self.cycle_count += 4
 
-	def xrol1(self, mrd, mrs1, mrs2):
+	def rxri(self, mrd, mrs1, mrs2, mrs3, imm):
 		self._prng_cycle()
-		self.mrf_bank0[mrd] = self.mrf_bank0[mrs1] ^ self._rol(self.mrf_bank0[mrs2], 1)
-		self.mrf_bank1[mrd] = self.mrf_bank1[mrs1] ^ self._rol(self.mrf_bank1[mrs2], 1)
-
-	def xroli(self, mrd, mrs1, mrs2, imm):
-		self._prng_cycle()
-		self.mrf_bank0[mrd] = self._rol(self.mrf_bank0[mrs1] ^  self.mrf_bank0[mrs2], imm)
-		self.mrf_bank1[mrd] = self._rol(self.mrf_bank1[mrs1] ^  self.mrf_bank1[mrs2], imm)
-
+		self.mrf_bank0[mrd] = self._rol(self.mrf_bank0[mrs1] ^ (self.mrf_bank0[mrs2] ^ self._rol(self.mrf_bank0[mrs3], 1)), imm)
+		self.mrf_bank1[mrd] = self._rol(self.mrf_bank1[mrs1] ^ (self.mrf_bank1[mrs2] ^ self._rol(self.mrf_bank1[mrs3], 1)), imm)
+		self.cycle_count += 3
+		
 	# Helper functions, not actual coprocessor instructions!
 	def xor5(self, mrd, a, b, c, d, e):
 		self.xor3(mrd, a, b, c)
 		self.xor3(mrd, mrd, d, e)
+
+	def get_cycles(self):
+		return self.cycle_count
+		
 
 # Registers definition
 mr0 = 0
